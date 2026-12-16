@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кот-телепат</title>
+<style>
+  * { box-sizing: border-box }
+  body {
+    margin: 0; background: #100f24; color: #fff1d7; text-align: center;
+    font: 18px/1.5 system-ui, sans-serif; min-height: 100svh; display: grid; place-items: center;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0; z-index: -1;
+    background: radial-gradient(ellipse at 50% 35%, #382464 0, transparent 65%),
+      radial-gradient(1px 1px at 22px 33px, #f2ccff88 90%, transparent) 0 0 / 139px 117px,
+      radial-gradient(1px 1px at 52px 76px, #ecbd8b77 90%, transparent) 0 0 / 89px 103px;
+  }
+  main { width: min(96vw, 860px); padding: 20px 0 28px }
+  h1, h2 { font: bold clamp(43px, 7vw, 72px)/1.1 Georgia, serif; letter-spacing: -.045em; margin: 0 }
+  h2 { font-size: clamp(30px, 5vw, 46px) }
+  p { margin: 14px auto; color: #e1d9f2; text-wrap: balance }
+  strong { color: #ffe1a9 }
+  .example { font: italic 21px Georgia, serif; color: #c5b2ed; margin: 15px auto 24px }
+  button {
+    color: #241534; background: #ffcf8d; font: bold 17px system-ui, sans-serif;
+    border: 0; padding: 15px 30px; border-radius: 40px; cursor: pointer;
+    box-shadow: 0 4px #be754f, 0 0 32px #ffb46619; transition: transform .15s;
+  }
+  button:hover { background: #ffdda9; transform: translateY(-2px) }
+  button:active { transform: translateY(3px); box-shadow: none }
+  button:focus-visible { outline: 3px solid white; outline-offset: 6px }
+  #cat { width: min(97%, 53vh, 455px); display: block; margin: auto; overflow: visible }
+  .eyes { transform-origin: 200px 132px; animation: blink 5s infinite }
+  .stars { animation: twinkle 2s ease-in-out infinite alternate }
+  #vision { transform-origin: 200px 233px; animation: float 3s ease-in-out infinite alternate }
+  #answer { transform-origin: 200px 233px }
+  .reveal #answer { animation: appear 1.25s both }
+  .reveal .eyes { animation: blink 1s 1 reverse }
+  .reveal #question { display: none }
+  @keyframes blink { 0%, 88%, 96%, 100% { transform: scaleY(1) } 92% { transform: scaleY(.06) } }
+  @keyframes float { to { transform: translateY(-6px) } }
+  @keyframes twinkle { to { opacity: .4 } }
+  @keyframes appear { from { transform: scale(0) rotate(-150deg) } 75% { transform: scale(1.24) } }
+  #symbols { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 20px auto }
+  #symbols span {
+    display: flex; justify-content: space-evenly; align-items: center; background: #282040;
+    border-radius: 6px; font: 16px monospace; color: #dfd1f6; min-height: clamp(34px, 5.5vh, 50px);
+  }
+  #symbols svg { width: 25px; height: auto; color: #ffda98 }
+  @media (max-width: 690px) {
+    body { font-size: 16px }
+    #symbols { grid-template-columns: repeat(6, 1fr); margin: 12px auto; gap: 3px }
+    #symbols span { font-size: 14px; min-height: clamp(30px, 4.55svh, 40px) }
+    #symbols svg { width: 21px }
+    #table p { margin: 8px auto }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .eyes, .reveal .eyes, .stars, #vision, .reveal #answer { animation: none }
+    button { transition: none }
+  }
+</style>
+<main>
+  <section id="stage">
+    <svg id="cat" viewBox="0 0 400 330" aria-hidden="true">
+      <defs>
+        <radialGradient id="glass" cx="53%" cy="67%" r="69%">
+          <stop stop-color="#ba93ff"/><stop offset=".56" stop-color="#7141ca"/>
+          <stop offset=".86" stop-color="#432587"/><stop offset="1" stop-color="#d9c6ff"/>
+        </radialGradient>
+        <radialGradient id="haze">
+          <stop stop-color="#bc83ff" stop-opacity=".74"/><stop offset="1" stop-color="#9253ff" stop-opacity="0"/>
+        </radialGradient>
+        <path id="spark" d="M0 -15Q1 -1 10 0Q1 1 0 15Q-1 1 -10 0Q-1 -1 0 -15"/>
+        <g id="side">
+          <path d="M98 91Q94 56 99 42Q121 55 136 76Z" fill="#91568d"/>
+          <path d="M114 147L46 134M112 155L40 158M114 162L58 179" stroke="#debefb" stroke-linecap="round" stroke-width="2"/>
+          <path d="M112 276Q109 237 131 239Q155 238 156 273Q136 281 112 276Z" fill="#18132e" stroke="#755ba7" stroke-width="2"/>
+          <path d="M125 276L125 266M137 276L136 267" stroke="#886bb2" stroke-width="2" stroke-linecap="round"/>
+        </g>
+        <g id="eye">
+          <path d="M115 111Q158 95 181 139Q131 165 115 111Z" fill="#e0fe98"/>
+          <ellipse cx="153" cy="126" rx="6" ry="19" fill="#0d0b21"/>
+          <circle cx="145" cy="119" r="4" fill="white"/>
+        </g>
+      </defs>
+      <circle cx="200" cy="160" r="142" fill="#624186" stroke="#cc9e76"/>
+      <circle cx="200" cy="160" r="150" fill="none" stroke="#cc9e76" stroke-dasharray="1 7" stroke-width="2"/>
+      <g fill="#ffda93" class="stars">
+        <use href="#spark" x="42" y="80"/><use href="#spark" x="343" y="199"/>
+        <use href="#spark" x="161" y="44"/><use href="#spark" x="365" y="113"/>
+        <use href="#spark" x="73" y="216"/><use href="#spark" x="259" y="30"/>
+      </g>
+      <ellipse cx="200" cy="282" rx="154" ry="16" fill="#09091d"/>
+      <path d="M91 272Q85 228 116 192Q71 164 84 100Q74 43 91 17Q118 21 158 65Q200 55 242 65Q282 21 309 17Q326 43 316 100Q329 164 284 192Q315 228 309 272Z" fill="#0d0b22" stroke="#ac89dc" stroke-width="3"/>
+      <use href="#side"/><use href="#side" transform="translate(400) scale(-1 1)"/>
+      <g class="eyes"><use href="#eye"/><use href="#eye" transform="translate(400) scale(-1 1)"/></g>
+      <path d="M187 78A17 17 0 1 0 213 78A14 14 0 1 1 187 78" fill="#ffda93"/>
+      <path d="M191 147Q200 143 209 147L200 155Z" fill="#ffabb0"/>
+      <path d="M187 159Q193 165 200 155Q207 165 213 159" fill="none" stroke="#e6b4db" stroke-width="2"/>
+      <path d="M163 279L143 304Q200 317 257 304L237 279Z" fill="#88503e" stroke="#ffce85" stroke-width="3"/>
+      <g id="vision">
+        <circle cx="200" cy="233" r="109" fill="url(#haze)"/>
+        <circle cx="200" cy="233" r="62" fill="url(#glass)" stroke="#ecdbff" stroke-width="2"/>
+        <path d="M154 214Q160 196 179 188" fill="none" stroke="#f5dfff" stroke-width="6" stroke-linecap="round"/>
+        <g fill="#fff6d6"><use href="#spark" x="241" y="251"/><circle cx="166" cy="258" r="2"/></g>
+        <text id="question" x="200" y="254" text-anchor="middle" fill="#fff8dc" font-size="66" font-family="Georgia,serif">?</text>
+        <g id="answer" color="#fff9de"></g>
+      </g>
+    </svg>
+    <div id="intro">
+      <h1>Кот-телепат</h1>
+      <p>Загадай число от <strong>10 до 99</strong>.<br>Вычти из него обе его цифры.</p>
+      <div class="example">Например: 52 − 5 − 2 = 45</div>
+      <button id="show">Показать символы →</button>
+    </div>
+    <div id="result" hidden>
+      <h1 aria-live="polite"></h1>
+      <p>Угадал? А теперь попробуй другое число.</p>
+      <button id="again">Ещё раз ↻</button>
+    </div>
+  </section>
+  <section id="table" hidden>
+    <h2>Запомни свой символ</h2>
+    <p>Найди результат вычитания. На символ рядом с ним не нажимай!</p>
+    <div id="symbols"></div>
+    <button id="guess">Кот, угадай!</button>
+  </section>
+</main>
+<script>
+  const signs = [
+    ['звезда', 'M12 2L15 9L22 9L16.5 14L18.5 21L12 17L5.5 21L7.5 14L2 9L9 9Z'],
+    ['луна', 'M20 16A9 9 0 0 1 8 4A9 9 0 1 0 20 16Z'],
+    ['сердце', 'M12 21L4 13C-2 6 7 0 12 7C17 0 26 6 20 13Z'],
+    ['молния', 'M15 2L4 14H11L9 22L20 9H13Z'],
+    ['корона', 'M5 18L2 6L8 11L12 4L16 11L22 6L19 18ZM6 21H18'],
+    ['глаз', 'M1 12Q12 -3 23 12Q12 27 1 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z'],
+    ['рыбка', 'M2 12Q10 1 17 10L22 6V18L17 14Q10 23 2 12ZM8 11H8.4'],
+    ['ромб', 'M12 2L21 12L12 22L3 12ZM12 8L15 12L12 16L9 12Z'],
+    ['зонт', 'M2 12A10 9 0 0 1 22 12H2ZM12 12V19Q12 23 8 20'],
+    ['нота', 'M10 17V5L20 3V15M10 17A4 3 0 1 1 2 17A4 3 0 1 1 10 17ZM20 15A3 3 0 1 1 14 15A3 3 0 1 1 20 15Z']
+  ];
+  const byId = id => document.getElementById(id);
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const icon = ([name, path]) => `<svg role="img" aria-label="${name}" viewBox="0 0 24 24" width="60" height="60">
+    <path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  let prediction;
+
+  function display(view, action) {
+    for (const id of ['stage', 'intro', 'table', 'result']) {
+      byId(id).hidden = id === 'stage' ? view === 'table' : id !== view;
+    }
+    byId('stage').classList.toggle('reveal', view === 'result');
+    byId(action).focus({preventScroll: true});
+    window.scrollTo(0, 0);
+  }
+
+  byId('show').onclick = () => {
+    prediction = pick(signs.filter(sign => sign !== prediction));
+    byId('symbols').innerHTML = Array.from({length: 90}, (_, index) => {
+      const number = index + 1;
+      const sign = number % 9 === 0 ? prediction : pick(signs);
+      return `<span>${number}${icon(sign)}</span>`;
+    }).join('');
+    display('table', 'guess');
+  };
+  byId('guess').onclick = () => {
+    byId('answer').innerHTML = `<g transform="translate(170 203)">${icon(prediction)}</g>`;
+    byId('result').querySelector('h1').textContent = `Это ${prediction[0]}!`;
+    display('result', 'again');
+  };
+  byId('again').onclick = () => {
+    byId('answer').replaceChildren();
+    display('intro', 'show');
+  };
+</script>
+</html>
