@@ -37,6 +37,7 @@ sealed class Riftline : Form
             await game.EnsureCoreWebView2Async(environment);
             var core = game.CoreWebView2;
             core.Settings.IsZoomControlEnabled = false;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.ContainsFullScreenElementChanged += (source, change) => {

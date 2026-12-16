@@ -14,6 +14,21 @@ function paintSigns(brush,random){
   label(4,'01','SOLIS   /   38 T','#ffecd0');label(5,'02','SOLIS   /   38 T','#e8f5ef');
   label(6,'SOLIS','P O R T    A U T H O R I T Y','#ffbd5a');
   label(7,'A','SECTOR','#e1612b');label(8,'››','TRANSIT','#fff6dc');
+  brush.save();brush.translate(256,512);
+  brush.fillStyle='#101b22';brush.fillRect(2,3,252,250);
+  brush.fillStyle='#f2b02e';brush.fillRect(6,8,244,48);
+  brush.fillStyle='#101b22';brush.font='900 32px Arial';brush.fillText('SOLIS  /  09',14,44);
+  brush.fillStyle='#e6dfc8';brush.font='700 20px monospace';
+  ['XPU  701628  5','MAX.   30 480 KG','TARE    3 840 KG','VOL.    76.4 M3'].forEach((row,index)=>brush.fillText(row,15,86+index*26));
+  for(let index=15;index<240;index+=6)brush.fillRect(index,190,index%5+1,47);
+  brush.restore();
+  brush.save();brush.translate(768,0);brush.beginPath();brush.rect(0,0,256,256);brush.clip();
+  brush.fillStyle='#f3ae28';brush.fillRect(0,0,256,256);brush.fillStyle='#21242a';
+  for(let row=-80;row<280;row+=48){
+    brush.beginPath();brush.moveTo(0,row);brush.lineTo(256,row+43);brush.lineTo(256,row+66);brush.lineTo(0,row+23);brush.fill();
+  }
+  for(let speck=0;speck<360;speck++)brush.clearRect(random()*256,random()*256,random()*11+2,random()*2+1);
+  brush.restore();
 }
 
 function buildPort({face,mesh,box,tube,random}) {
@@ -49,7 +64,10 @@ function buildPort({face,mesh,box,tube,random}) {
           for(const height of [.27,.6,high-.28])box(rule,height,edge+.054*side,.108,.085,.092,steel);
         }
         if(wide>=2)sign(xx,high*.54,edge+side*.013,Math.min(wide*.44,high*.64),color===rust?4:5,side);
+        sign(xx+side*wide*.37,high*.71,edge+side*.017,Math.min(.44,wide*.15),9,side,.86);
+        if(wide<2)sign(xx,high*.48,edge+side*.02,high*.36,9,side,.84);
       }else{
+        for(const end of sides)sign(xx+end*(wide*.5-.22),high*.56,edge+side*.027,high*.54,3,side,.103);
         box(xx,.34,edge+.01*side,wide-.16,.074,.04,rust);
         box(xx,high-.27,edge+.012*side,wide-.3,.019,.037,black);
         for(const end of sides)box(xx+end*(wide*.5-.23),high-.19,edge+.025*side,.2,.055,.06,amber,-2);
@@ -168,6 +186,7 @@ function buildPort({face,mesh,box,tube,random}) {
     for(let index=0;index<10;index++)box(side,.006,side*(4.38+index),.106,.009,.63,ivory);
     for(const xx of [5.96,11.9])box(side*xx,.008,0,.085,.013,29,0xffac35);
   }
+  const arena=mesh();
   function ring(distance,line,color,height,material,spacing=0){
     for(let index=0;index<96;index++){
       if(spacing && index%spacing===0)continue;
@@ -181,7 +200,7 @@ function buildPort({face,mesh,box,tube,random}) {
     box(1.42*side,.034,1.42*end,.44,.024,.07,ivory);
     box(1.42*side,.034,1.42*end,.07,.024,.44,ivory);
   }
-  const arena=mesh();
+  const beacon=mesh();
   face([-14,0,16],[14,0,16],[14,0,-16],[-14,0,-16],0xb4bcc4,10);
-  return {barriers,radius,arena,floor:mesh()};
+  return {barriers,radius,arena,beacon,floor:mesh()};
 }

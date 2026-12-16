@@ -33,7 +33,7 @@ const lighting = `
 in vec3 position, surface, pigment, detail, local;
 uniform highp sampler2DShadow shade;
 uniform highp sampler2DArray albedo, relief;
-uniform sampler2D atlas, sky, water, mirror, occlusion;
+uniform sampler2D atlas, sky, water, mirror, occlusion, patina;
 uniform bool reflective;
 uniform vec3 pilots[6];
 out vec4 result;
@@ -93,25 +93,46 @@ void main() {
     if(pass==2) frequency=2.3;
     vec3 uv=vec3(vec2(dot(axis,coords),-dot(polar,coords))*frequency,float(layer));
     float lightness=texture(albedo,uv).r;
+    vec3 wear=texture(patina,uv.xy*1.21).rgb;
+    vec2 border=min(detail.xy,1.-detail.xy);
+    float edge=1.-smoothstep(.002,.025,min(border.x,border.y));
     vec3 sampleData=texture(relief,uv).rgb;
     vec2 slopes=sampleData.xy*2.-1.;
     roughness=sampleData.z;
     if(floorSurface){
-      float depth=texture(water,position.xz*.047+.5).r;
+      float depth=texture(water,position.xz*.047+.5).r+(wear.g-.55)*.19;
       wet=smoothstep(.36,.6,depth+lightness*.11);
+      float tracks=smoothstep(.35,.46,abs(sin(position.x*1.35)))*(1.-smoothstep(.62,.8,abs(sin(position.x*1.35))));
+      lightness*=.86+wear.g*.24-tracks*.10;
+      slopes+=.065*(wear.rb-.5);
       slopes*=mix(.72,.045,wet);
       roughness=mix(.52,.08,wet);
       base*=mix(1.,.60,wet);
     }
     if(layer==1 || layer==2){
-      float grime=texture(albedo,vec3(uv.xy*vec2(1.8,.33),3.)).r;
-      lightness*=.55+.72*grime;
-      lightness*=.64+.36*smoothstep(.1,1.15,position.y+grime*.39);
+      vec3 runoff=texture(patina,uv.xy*vec2(2.9,.38)).rgb;
+      float stain=1.-smoothstep(.08,1.3,position.y+runoff.g*.42);
+      lightness*=.73+.4*runoff.g-.31*stain;
+      if(layer==1){
+        lightness*=.48+.85*wear.g;
+        base=mix(base,vec3(.44,.31,.19),stain*runoff.r*.53);
+        roughness=clamp(roughness+wear.g*.38-.28,.24,.95);
+      }else{
+        float oxide=smoothstep(.66,.95,wear.r+edge*.34+stain*.32+runoff.r*.15);
+        base=mix(base,vec3(.47,.23,.102),oxide*.84);
+        lightness*=.69+.56*wear.b;
+        roughness=mix(.34,.91,oxide);
+      }
     }
     if(layer==3){
-      float scratches=texture(albedo,vec3(uv.xy*3.2,0.)).r;
-      lightness*=.86+scratches*.29;
-      slopes*=2.;roughness+=scratches*.26;
+      vec3 scratches=texture(patina,uv.xy*2.6).rgb;
+      lightness*=.71+scratches.b*.44+wear.g*.11;
+      slopes=slopes*2.+.085*(scratches.bg-.5);roughness+=scratches.g*.23;
+    }
+    if(metal){
+      float exposed=smoothstep(.48,.9,edge*.58+wear.b*.65);
+      base=mix(base,vec3(.68,.69,.64),exposed*.62);
+      roughness=mix(roughness,.27,exposed);
     }
     normal=normalize(geometric+axis*slopes.x+polar*slopes.y);
     base*=lightness*1.35;
@@ -215,7 +236,8 @@ async function makeRenderer(gl, high, atlas) {
   gl.useProgram(main);
   for(const key of ['eye','across','above','ahead','lens','model','offset','pass','resolution','pilots','reflective'])loc[key]=gl.getUniformLocation(main,key);
   const flat=gl.TEXTURE_2D,array=gl.TEXTURE_2D_ARRAY;
-  const slots=['atlas','shade','sky','water','albedo','relief','occlusion','mirror'];
+  const slots=['atlas','shade','sky','water','albedo','relief','occlusion','mirror','patina'];
+  const pictureUnit=slots.length;
   function bind(name,texture,target=flat){
     const slot=slots.indexOf(name);
     gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(target,texture);
@@ -230,8 +252,8 @@ async function makeRenderer(gl, high, atlas) {
     await image.decode();return image;
   }
   const surfaces=['road','wall','iron','hull'];
-  const [skyImage,waterImage,...images]=await Promise.all(['sunset','water',...surfaces,...surfaces.map(name=>name+'-surface')].map(load));
-  upload('atlas',atlas);upload('sky',skyImage);upload('water',waterImage);
+  const [skyImage,waterImage,wearImage,...images]=await Promise.all(['sunset','water','patina',...surfaces,...surfaces.map(name=>name+'-surface')].map(load));
+  upload('atlas',atlas);upload('sky',skyImage);upload('water',waterImage);upload('patina',wearImage);
   const size=high?2048:1024;
   const resample=document.createElement('canvas');resample.width=resample.height=size;
   const context=resample.getContext('2d'),filter=gl.getExtension('EXT_texture_filter_anisotropic');
@@ -245,7 +267,7 @@ async function makeRenderer(gl, high, atlas) {
       gl.texSubImage3D(array,0,0,0,layer,size,size,1,monochrome?gl.RED:gl.RGBA,gl.UNSIGNED_BYTE,image.width===size?image:resample);
     }
     gl.generateMipmap(array);gl.texParameteri(array,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-    if(filter && high)gl.texParameterf(array,filter.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(filter.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    if(filter && high)gl.texParameterf(array,filter.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(filter.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   }
   const mapSize=high?4096:2048;
   function bake(arena,barriers,draw){
@@ -278,7 +300,7 @@ async function makeRenderer(gl, high, atlas) {
         gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
         if(width!==wide || height!==tall){
           width=wide;height=tall;
-          gl.activeTexture(gl.TEXTURE8);gl.bindTexture(flat,texture);
+          gl.activeTexture(gl.TEXTURE0+pictureUnit);gl.bindTexture(flat,texture);
           gl.texImage2D(flat,0,gl.RGBA8,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
           for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(flat,axis,gl.CLAMP_TO_EDGE);
           gl.texParameteri(flat,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -311,10 +333,10 @@ async function makeRenderer(gl, high, atlas) {
     }
     picture.begin(width,height);view(1,1);
   }
-  gl.useProgram(post);gl.uniform1i(gl.getUniformLocation(post,'frame'),8);gl.useProgram(main);
+  gl.useProgram(post);gl.uniform1i(gl.getUniformLocation(post,'frame'),pictureUnit);gl.useProgram(main);
   function finish(){
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);
-    gl.activeTexture(gl.TEXTURE8);gl.bindTexture(flat,picture.texture);gl.generateMipmap(flat);
+    gl.activeTexture(gl.TEXTURE0+pictureUnit);gl.bindTexture(flat,picture.texture);gl.generateMipmap(flat);
     gl.useProgram(post);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
   }
   return {loc,bake,begin,finish};

@@ -23,7 +23,7 @@ def offline_html():
         for image in sorted((ROOT / 'materials').glob('*.jpg'))
     }
     payload = '<script>window.riftMaterials=' + json.dumps(assets) + ';</script>'
-    for name in ['renderer.js', 'machines.js', 'port.js']:
+    for name in ['renderer.js', 'machines.js', 'port.js', 'modes.js']:
         tag = f'<script src="{name}"></script>'
         if tag not in page:
             raise ValueError('Missing script tag: ' + name)
