@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101c2a">
-<title>RIFTLINE — Порт Солис</title>
+<title>RIFTLINE — Порт Солис / После шторма</title>
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
   body { margin:0; overflow:hidden; touch-action:none; user-select:none; color:white; background:#0b1b28; font:600 16px Arial,sans-serif;
@@ -48,6 +48,13 @@
   #dash { right:calc(var(--edge) + 107px); bottom:calc(var(--edge) + 37px) }
   #refill { bottom:calc(var(--edge) + 126px); width:50px; height:50px }
   #error { position:fixed; top:42%; left:10%; width:80%; text-align:center }
+  #loading { position:fixed; inset:0; background:#080f17; display:grid; place-content:center; gap:22px; z-index:5; text-align:center; letter-spacing:.22em; font-size:12px }
+  #loading[hidden] { display:none }
+  #loading strong { font:italic 1000 48px Arial; letter-spacing:-.045em; color:#ffe040 }
+  #loading span { font-size:11px; color:#d8e4ea }
+  #quality { border-radius:5px; width:auto; padding:0 14px; font-size:13px; color:#fff }
+  #quality[aria-pressed=true] { border-color:#ffe1829e; color:#ffdf7b }
+  @media(max-width:620px){#quality { font-size:11px; padding:0 9px } .brand { font-size:0; gap:0 }}
   @media (max-aspect-ratio: 9/10) {
     #menu { justify-content:flex-end; padding:0 6vw max(10vh,78px); background:linear-gradient(#07182747,transparent 28%,#07182791 48%,#061320fa 77%) }
     h1 { font-size:18.8vw }
@@ -91,8 +98,11 @@
 </style>
 <canvas id="world" aria-label="Арена Порт Солис"></canvas>
 <canvas id="ink" aria-hidden="true"></canvas>
+<div id="loading" role="status"><strong>RIFTLINE</strong><span>ЗАГРУЗКА ПОРТА СОЛИС</span></div>
 <main>
   <div id="tools">
+    <button class="icon" id="quality" title="Планарные отражения и разрешение" aria-pressed="true">Графика: Ультра</button>
+    <button class="icon" id="fullscreen" aria-label="На весь экран" aria-pressed="false" title="На весь экран · F" hidden><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
     <button class="icon" id="sound" title="Звук · M" aria-label="Звук" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4Z"/><path id="waves" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg></button>
     <button class="icon" id="help" aria-label="Как играть" title="Как играть"><svg viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5c-1.5.7-2 1.6-2 3M12 19v.1"/></svg></button>
     <button class="icon" id="pause" aria-label="Пауза" title="Пауза · Esc" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg></button>
@@ -103,7 +113,7 @@
     <h1>RIFT<span>LINE</span></h1>
     <p>Удержи центр 5 секунд или отключи всех соперников.<br>Матч с ботами до трёх побед.</p>
     <div id="levels" role="group" aria-label="Сложность ботов"><button aria-pressed="false">Новичок</button><button aria-pressed="true">Обычный</button><button aria-pressed="false">Эксперт</button></div>
-    <button class="primary" id="start">Играть<svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+    <button class="primary" id="start" disabled>Играть<svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
     <div id="guide"><span><kbd>WASD</kbd> Движение</span><span><kbd>ЛКМ</kbd> Импульс</span><span><kbd>Shift</kbd> Рывок</span><span><kbd>R</kbd> Заряд</span></div>
   </section>
   <div id="touch" hidden>
@@ -118,15 +128,20 @@
   </section>
 </main>
 <div id="error" role="alert" hidden>Для игры нужен WebGL 2. Открой страницу в браузере с аппаратным ускорением.</div>
+<script src="renderer.js"></script>
+<script src="port.js"></script>
+<script src="machines.js"></script>
 <script>
 'use strict';
 const get=id=>document.getElementById(id);
 const world=get('world'), ink=get('ink'), pen=ink.getContext('2d');
-const gl=world.getContext('webgl2',{alpha:false,antialias:true});
-function unavailable(){ document.querySelector('main').hidden=true; ink.hidden=true; get('error').hidden=false; }
+const gl=world.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
+function unavailable(){ get('loading').hidden=true;document.querySelector('main').hidden=true; ink.hidden=true; get('error').hidden=false; }
 world.addEventListener('webglcontextlost',unavailable);
-if (!gl) unavailable(); else run();
-function run() {
+if (!gl) unavailable(); else run().catch(error=>{
+  console.error(error);unavailable();get('error').textContent='Не удалось загрузить арену. Проверь файлы игры и перезапусти RIFTLINE.';
+});
+async function run() {
 const tau=2*Math.PI, {cos,sin,hypot,atan2}=Math;
 const clamp=(value,low,high)=>Math.max(low,Math.min(high,value));
 const add=(left,right)=>left.map((value,index)=>value+right[index]);
@@ -137,125 +152,32 @@ const cross=([ax,ay,az],[bx,by,bz])=>[ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx];
 const unit=point=>scale(point,1/(hypot(...point)||1));
 const colors=['#44eafa','#ff5b45'];
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const touch=matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0;
+const touch=matchMedia('(pointer:coarse)').matches;
+let reflections=!touch;
 let width,height,dpi,focal;
 function resize() {
   width=innerWidth; height=innerHeight;
-  dpi=Math.min(2,devicePixelRatio,Math.sqrt(1800000/(width*height)));
-  world.width=ink.width=Math.round(width*dpi); world.height=ink.height=Math.round(height*dpi);
+  dpi=Math.min(2,devicePixelRatio,Math.sqrt(8300000/(width*height)));
+  const ratio=reflections?dpi:Math.min(dpi,Math.sqrt(1350000/(width*height)));
+  world.width=Math.round(width*ratio);world.height=Math.round(height*ratio);
+  ink.width=Math.round(width*dpi);ink.height=Math.round(height*dpi);
   pen.setTransform(dpi,0,0,dpi,0,0);
 }
 addEventListener('resize',resize);
 resize();
-const source=`#version 300 es
-precision highp float;
-precision highp int;
-uniform vec3 eye,across,above,ahead,offset;
-uniform vec2 lens;
-uniform mat3 model;
-uniform int pass;
-const vec3 sun=vec3(.55,.78,.3);
-vec3 lightSpace(vec3 point) {
-  return vec3(dot(point,vec3(.48,0.,-.88))/24.,dot(point,vec3(-.69,.63,-.37))/24.,-dot(point,sun)/56.);
-}
-`;
-function shader(type,code){
-  const result=gl.createShader(type);
-  gl.shaderSource(result,source+code); gl.compileShader(result);
-  if(!gl.getShaderParameter(result,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(result));
-  return result;
-}
-const program=gl.createProgram();
-gl.attachShader(program,shader(gl.VERTEX_SHADER,`
-layout(location=0) in vec3 point;
-layout(location=1) in vec3 normal;
-layout(location=2) in vec3 paint;
-layout(location=3) in vec3 mapping;
-out vec3 position,surface,pigment,detail;
-void main(){
-  position=model*point+offset;
-  surface=model*normal; pigment=paint; detail=mapping;
-  vec3 relative=position-eye;
-  float depth=dot(relative,ahead);
-  if(pass==0) gl_Position=vec4(lightSpace(position),1.);
-  else gl_Position=vec4(dot(relative,across)*lens.x,dot(relative,above)*lens.y,depth*1.0005-.08,depth);
-}`));
-gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`
-in vec3 position,surface,pigment,detail;
-uniform highp sampler2DShadow shade;
-uniform sampler2D atlas;
-out vec4 result;
-void main(){
-  if(pass==0) {result=vec4(1.);return;}
-  vec3 view=normalize(position-eye);
-  if(detail.z < -1.5){
-    vec3 sky=mix(vec3(1.,.91,.72),vec3(.079,.53,.87),smoothstep(-.06,.58,view.y));
-    float glare=max(0.,dot(view,normalize(vec3(-.64,.44,-.68))));
-    result=vec4(sky+vec3(1.,.75,.36)*(pow(glare,21.)*.4+pow(glare,750.)*1.5),1.);return;
-  }
-  vec3 base=pigment;
-  if(detail.z>.5) base*=texture(atlas,detail.xy).rgb;
-  float direct=max(0.,dot(surface,sun));
-  float lit=1.;
-  vec3 shadow=lightSpace(position)*.5+.5;
-  if(pass==1 && direct>0. && max(abs(shadow.x-.5),abs(shadow.y-.5))<.495) {
-    shadow.z-=.00035+.00065*(1.-direct);
-    vec2 stepUV=vec2(.00034,0.);
-    lit=.25*(texture(shade,shadow+stepUV.xyy)+texture(shade,shadow-stepUV.xyy)+texture(shade,shadow+stepUV.yxy)+texture(shade,shadow-stepUV.yxy));
-  }
-  vec3 color=base*(vec3(.56,.66,.8)+surface.y*.09+vec3(.62,.49,.27)*direct*lit);
-  color+=vec3(.08,.13,.16)*pow(1.-abs(dot(view,surface)),4.);
-  color*=.78+.22*smoothstep(-.05,.53,position.y+surface.y);
-  if(detail.z<-.5) color=base;
-  float haze=smoothstep(5.,63.,distance(position,eye));
-  result=vec4(mix(color,vec3(.81,.88,.89),haze*.93),1.);
-}`));
-gl.linkProgram(program);
-if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
-gl.useProgram(program);
-const loc={};
-for (const key of ['eye','across','above','ahead','offset','model','lens','pass','shade','atlas']) loc[key]=gl.getUniformLocation(program,key);
 const materials=document.createElement('canvas');
 materials.width=materials.height=1024;
 const brush=materials.getContext('2d');
 let seed=806;
 function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
-const coral=0xf97643, navy=0x17334a, glass=0x236882, stone=0xffefd0, ice=0x43edff, gold=0xffc53e;
-function drawTile(tile,bg,caption,fg){
-  brush.save();brush.translate(tile%4*256,Math.floor(tile/4)*256);
-  brush.fillStyle=bg;brush.fillRect(0,0,256,256);
-  brush.strokeStyle='#0b183639';brush.lineWidth=3;brush.strokeRect(2,2,252,252);
-  brush.fillStyle=fg;
-  if(caption){
-    brush.font='italic 1000 161px Arial';brush.textAlign='center';brush.fillText(caption,119,191,200);
-    brush.fillRect(31,34,56,6);brush.fillRect(165,216,56,6);
-  } else if(tile===1){
-    for(let line=12;line<255;line+=24){brush.fillStyle='#0003';brush.fillRect(line,3,5,250);brush.fillStyle='#fff3';brush.fillRect(line+5,3,3,250);}
-  } else if(tile===2){
-    for(let row=0;row<4;row++){brush.fillStyle='#132936';brush.fillRect(0,row*64,256,3);}
-  } else if(tile===3){
-    brush.fillStyle='#203241';
-    for(let col=-256;col<256;col+=64){brush.beginPath();brush.moveTo(col,0);brush.lineTo(col+32,0);brush.lineTo(col+288,256);brush.lineTo(col+256,256);brush.fill();}
-  } else if(tile===8){
-    brush.fillStyle='#fff';brush.beginPath();brush.moveTo(28,115);brush.lineTo(139,115);brush.lineTo(99,69);brush.lineTo(138,69);brush.lineTo(208,132);brush.lineTo(138,194);brush.lineTo(99,194);brush.lineTo(139,150);brush.lineTo(28,150);brush.fill();
-  }
-  for(let speck=0;speck<4400;speck++){
-    brush.fillStyle=random()>.6?'#26171a13':'#ffffff19';brush.fillRect(random()*255,random()*255,1+random()*3,1+random()*2);
-  }
-  brush.restore();
-}
-drawTile(0,'#faf9f4');drawTile(1,'#edfbff');drawTile(2,'#daeaff');drawTile(3,'#ffda39');
-drawTile(4,'#ed6032','01','#fff6dc');drawTile(5,'#166e81','02','#e6fcff');drawTile(6,'#132f40','R','#ffda30');
-drawTile(7,'#fae8c1','A','#e35330');drawTile(8,'#1e4156');
-gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,materials);gl.generateMipmap(gl.TEXTURE_2D);
-gl.uniform1i(loc.atlas,0);gl.uniform1i(loc.shade,1);
+paintSigns(brush,random);
+const renderer=await makeRenderer(gl,!touch,materials), {loc}=renderer;
 let vertices=[];
 function face(first,second,third,fourth,color,tile=-1){
   const normal=unit(cross(sub(second,first),sub(third,first)));
   const rgb=[color>>16,(color>>8)&255,color&255].map(level=>level/255);
   function vertex(point,horizontal,vertical){
-    vertices.push(...point,...normal,...rgb,(tile%4+.008+.984*horizontal)/4,(Math.floor(tile/4)+.008+.984*vertical)/4,tile>=0?1:tile+1);
+    vertices.push(...point,...normal,...rgb,(tile%4+.008+.984*horizontal)/4,(Math.floor(tile/4)+.008+.984*vertical)/4,tile);
   }
   vertex(first,0,1);vertex(second,1,1);vertex(third,1,0);
   if (fourth){vertex(third,1,0);vertex(fourth,0,0);vertex(first,0,1);}
@@ -296,173 +218,19 @@ function draw(shape,at=[0,0,0],angle=0,size=1,basis=null){
   gl.uniformMatrix3fv(loc.model,false,basis||[cosine,0,-sine,0,size,0,sine,0,cosine]);
   gl.uniform3fv(loc.offset,at);gl.bindVertexArray(shape.handle);gl.drawArrays(gl.TRIANGLES,0,shape.count);
 }
-const barriers=[];
-function block(xx,zz,wide,deep,high,color,tile=0){
-  barriers.push({xx,zz,wide,deep,high});
-  box(xx,high/2,zz,wide,high,deep,color,tile);
-  box(xx,.13,zz,wide+.05,.26,deep+.05,navy);
-  box(xx,high-.06,zz,wide+.05,.13,deep+.05,0xfff0cd);
-  if(tile===1) for(const sign of [-1,1]){
-    box(xx,high-.23,zz+sign*deep/2,wide,.13,.06,navy);
-    for(const end of [-1,1]) box(xx+end*(wide/2-.1),high/2,zz+sign*deep/2,.12,high,.08,0x304756);
-  }
-}
-function signBoard(xx,yy,zz,size,tile,side=1){
-  const extent=side*size/2;
-  face([xx-extent,yy-size/2,zz],[xx+extent,yy-size/2,zz],[xx+extent,yy+size/2,zz],[xx-extent,yy+size/2,zz],0xffffff,tile);
-}
-function palm(xx,zz,high){
-  const root=[xx,0,zz],top=[xx+.9,high,zz];
-  tube(root,top,.19,0x775446,7,-1,.12);
-  for(let index=0;index<13;index++){
-    const angle=index*2.4,reach=2+random()*1.6;
-    const forward=[cos(angle),0,sin(angle)],side=[-sin(angle),0,cos(angle)];
-    const rise=random()*2.7;
-    const path=progress=>add(add(top,scale(forward,progress*reach)),[0,progress*(rise+1.4-progress*3.6),0]);
-    for(let part=0;part<7;part++){
-      const progress=part/7,center=path(progress),next=path(progress+1/7);
-      const broad=.07+.38*sin(progress*Math.PI);
-      for(const turn of [-1,1]){
-        const edge=add(add(center,scale(side,broad*turn)),[0,-.22,0]);
-        face(center,next,add(edge,scale(forward,.32)),edge,turn===1?0x36976a:0x245e51);
-      }
-    }
-  }
-}
-box(0,10,0,155,130,155,0xffffff,-3);
-box(0,-1,0,132,.1,132,0x27adc3);
-for(let index=0;index<46;index++){
-  const angle=index*2.4,distance=27+random()*15;
-  const xx=cos(angle)*distance,zz=sin(angle)*distance;
-  const high=3+random()*11;
-  tube([xx,-3,zz],[xx+2,high,zz],6,0x64839b,7,-1,1.8);
-}
-for(let xx=-14;xx<14;xx+=2) for(let zz=-16;zz<16;zz+=2) {
-  face([xx,0,zz+2],[xx+2,0,zz+2],[xx+2,0,zz],[xx,0,zz],random()>.5 ? 0xe5d6bf : 0xe1d1bc,0);
-}
-for(const side of [-1,1]){
-  block(0,side*15.5,28,1,2.6,stone);
-  block(side*13.5,0,1,30,1.3,stone);
-  block(side*5.2,side*9.1,5,2.3,3.2,side===1?glass:coral,1);
-  block(-side*6,side*8,3.3,3.5,2.1,stone);
-  block(-side*9.8,side*5.3,2.4,4.2,4.4,side===1?coral:glass);
-  block(side*3.45,side*4.35,2.7,2.2,2.4,stone);
-  block(-side*3.9,side*3.7,1.65,2.2,1.9,glass,1);
-  block(side*8.1,0,4.7,2.15,2.85,stone);
-  block(side*1.9,-side*1.45,1.25,1.25,1.15,0xef9346,1);
-  for(let lane=-1;lane<=1;lane++){
-    const xx=lane*9;
-    box(xx,3.12,side*17.1,8.8,6.24,3.4,lane===0?navy:stone,0);
-    box(xx,5.2,side*17.1,8.92,.98,3.55,glass,2);
-    box(xx,6.36,side*17.1,9.06,.22,3.7,0xffebca);
-    if(lane!==0) palm(xx+1.8,side*14.7,7.5+random());
-  }
-  signBoard(0,4.2,side*15.33,2.83,6,-side);
-  signBoard(side*5.1,1.65,side*7.9,2.06,side===1?5:4,-side);
-  signBoard(side*3.45,1.38,side*5.49,1.57,7,side);
-  signBoard(-side*9.8,2.86,side*7.43,1.96,side===1?4:5,side);
-  for(const end of [-1,1]){
-    signBoard(side*8.1,1.52,end*1.1,1.71,8,end);
-    box(side*14.8,2.94,end*5.7,2.4,5.88,6.4,stone,0);
-    box(side*14.8,5.42,end*5.7,2.56,1.2,6.55,side===end?glass:coral,1);
-    palm(side*15,end*1.7,7.4);
-    box(side*11.9,3.57,end*11,.23,7.14,.23,navy);
-    box(side*11.9,7.14,end*11,1.8,.46,.34,navy);
-    box(side*11.9,7.14,end*10.81,1.66,.3,.08,0xfffedc,-2);
-  }
-  for(let step=0;step<24;step++){
-    const cable=index=>[side*11.9,6.95-1.42*sin(index*Math.PI/24),index*22/24-11];
-    tube(cable(step),cable(step+1),.025,navy,4);
-    if(step%2===0){const [px,py,pz]=cable(step);face([px,py,pz],[px,py,pz+.56],[px,py-.74,pz+.28],null,step%4===0?gold:coral);}
-  }
-  for(let index=0;index<7;index++) box(side*1,.009,side*(4.4+index*.96),.09,.012,.61,0xffffff);
-  box(side*11.8,.006,0,.12,.01,29,gold);
-}
-const radius=2.72;
-function ring(distance,line,color,high){
-  for(let index=0;index<64;index++){
-    const point=(part,size)=>[cos(part*tau/64)*size,high,sin(part*tau/64)*size];
-    face(point(index,distance),point(index+1,distance),point(index+1,distance+line),point(index,distance+line),color,-2);
-  }
-}
-tube([0,0,0],[0,.026,0],radius,0x61717c,64);
-ring(radius-.12,.15,gold,.04);ring(radius-.24,.035,0xffffff,.044);ring(.88,.08,gold,.04);
-for(const side of [-1,1]) for(const end of [-1,1]){
-  box(1.42*side,.04,1.42*end,.54,.012,.1,0xe8e8dd);
-  box(1.42*side,.04,1.42*end,.1,.012,.54,0xe8e8dd);
-}
-const arena=mesh();
-const shadowMap=gl.createTexture();
-gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shadowMap);
-gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
-for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,key,gl.LINEAR);
-gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
-const framebuffer=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
-gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,shadowMap,0);
-gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
-gl.bindTexture(gl.TEXTURE_2D,null);gl.enable(gl.DEPTH_TEST);gl.viewport(0,0,2048,2048);
-gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniform1i(loc.pass,0);draw(arena);
-gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,shadowMap);
-const alloy=0xe6eef0, carbon=0x14202d, edge=0x354860;
-function drone(team){
-  const paint=team?0xff432a:0x0096ab,bright=team?0xff593b:ice;
-  box(0,-.18,0,.76,.64,.58,carbon,-1,.16);
-  box(0,-.27,0,.79,.2,.62,paint,-1,.13);
-  tube([0,-.64,0],[0,-.42,0],.22,edge,12,-1,.35);
-  tube([0,-.69,0],[0,-.63,0],.17,bright,12,-2,.22);
-  box(0,.14,0,.99,.56,.8,paint,-1,.19);
-  box(0,.37,-.035,.94,.22,.75,alloy,-1,.19);
-  box(0,.23,.078,1.03,.34,.78,carbon,-1,.17);
-  box(0,.24,.441,.66,.16,.084,0x0c1925,-1,.03);
-  box(0,.24,.49,.51,.055,.024,bright,-2);
-  box(0,.24,.505,.135,.09,.015,0xffffff,-2);
-  box(0,-.12,.314,.48,.14,.104,alloy,-1,.04);
-  for(let index=-2;index<=2;index++) box(index*.061,-.12,.37,.028,.084,.013,carbon);
-  for(const side of [-1,1]){
-    const xx=side*.622;
-    tube([side*.36,-.25,0],[xx,-.14,0],.137,edge);
-    box(xx,-.18,0,.31,.54,.59,alloy,-1,.082);
-    box(xx,-.096,0,.332,.195,.63,paint,-1,.08);
-    box(xx,-.108,.319,.104,.035,.016,bright,-2);
-    box(xx,-.41,.032,.29,.19,.51,carbon,-1,.08);
-    box(xx,-.516,.035,.17,.045,.265,bright,-2);
-    box(side*.23,.49,-.08,.13,.035,.49,paint);
-    box(side*.235,.037,.411,.12,.04,.048,bright,-2);
-    tube([xx,-.08,-.16],[side*.87,.49,-.42],.06,carbon,6,-1,.045);
-    tube([side*.87,.49,-.42],[side*.93,.64,-.49],.05,bright,6,-2,.028);
-    for(let index=0;index<3;index++) box(xx,-.29-index*.046,.301,.135,.02,.04,edge);
-  }
-  return mesh();
-}
-const drones=[drone(0),drone(1)];
-function glove(){
-  tube([.15,-.11,.32],[0,0,-.12],.137,0x1c4a59,10,-1,.102);
-  tube([.09,-.067,.14],[.025,-.018,-.052],.153,alloy,10,-1,.124);
-  tube([.062,-.044,.065],[.051,-.038,.03],.148,coral,10,-1,.145);
-  tube([.031,-.023,-.033],[.019,-.014,-.067],.136,carbon,10);
-  tube([.021,-.016,-.065],[.014,-.01,-.081],.129,ice,10,-2);
-  box(0,-.004,-.15,.21,.122,.19,carbon,-1,.045);
-  for(let index=-2;index<2;index++){
-    const xx=index*.051+.027;
-    const tip=[xx*1.36,.036,-.34+.017*Math.abs(index)];
-    tube([xx,.01,-.202],tip,.032,edge,7,-1,.025);
-    tube(tip,add(tip,[0,.065,-.023]),.029,alloy,7,-1,.02);
-    box(xx,.041,-.239,.033,.022,.06,0x20a5b5);
-  }
-  tube([-.086,0,-.117],[-.16,.042,-.192],.045,edge);
-  tube([-.16,.042,-.192],[-.158,.091,-.235],.041,alloy);
-  return mesh();
-}
-const hand=glove();
+const {barriers,radius,arena,floor}=buildPort({face,mesh,box,tube,random});
+renderer.bake(arena,barriers,draw);
+const {drones,hand}=buildMachines({box,tube,face,mesh});
 let eye,ahead,above,across;
 function camera(position,yaw,pitch,zoom=1){
   eye=position; ahead=[sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)];
   across=[cos(yaw),0,sin(yaw)];above=cross(across,ahead);
   focal=Math.min(width*.84,height*.77)*zoom;
-  gl.viewport(0,0,world.width,world.height);
-  gl.uniform3fv(loc.eye,eye);gl.uniform3fv(loc.across,across);gl.uniform3fv(loc.above,above);gl.uniform3fv(loc.ahead,ahead);
-  gl.uniform2f(loc.lens,2*focal/width,2*focal/height);
-  gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);gl.uniform1i(loc.pass,1);draw(arena);
+  renderer.begin(eye,across,above,ahead,[2*focal/width,2*focal/height],inRound()?players:null,()=>{
+    draw(arena);
+    if(mode!=="menu" && mode!=="help")drawPilots();
+  },reflections);
+  draw(floor);
 }
 function relative(right,up,depth){return add(add(eye,scale(ahead,depth)),add(scale(across,right),scale(above,up)));}
 function project(point){
@@ -476,15 +244,21 @@ function glow(xx,yy,size,color,power=1){
 }
 function lobby(now){
   const time=reduced?0:now,portrait=width/height<.9;
-  const yaw=-.42+.06*sin(time*.23);
-  camera([5.6,5.6,10.4],yaw,-.26,1.12);
-  const bob=.033*sin(time*2.1),span=portrait?width*.28:Math.min(width*.19,height*.329);
+  const yaw=-.22+.045*sin(time*.23);
+  camera([5.6,4.7,11.8],yaw,-.165,1.13);
+  const bob=.033*sin(time*2.1),span=portrait?width*.29:Math.min(width*.21,height*.334);
   const depth=focal/span;
   const center=relative(portrait?0:width*.221/span,portrait?height*.217/span+bob:bob,depth);
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniform1i(loc.pass,2);
-  draw(drones[0],center,-yaw-.84+.14*sin(.9*time));
-  const [xx,yy,size]=project(add(center,[0,-.7,0]));
-  glow(xx,yy,size*.24,colors[0],.83);
+  const angle=-yaw-.83+.14*sin(.9*time);
+  draw(drones[0],center,angle);
+  renderer.finish();
+  const [xx,yy,size]=project(add(center,[.54*sin(angle),.06,.54*cos(angle)]));
+  glow(xx,yy,size*.39,colors[0],.63);
+  for(const side of [-1,1]){
+    const engine=project(add(center,[side*.64*cos(angle),-.51,-side*.64*sin(angle)]));
+    if(engine)glow(engine[0],engine[1],size*.29,colors[0],.47);
+  }
 }
 const held=new Set(), axes=[0,0], roster=['ВЫ','VOLT','ION','KITE','ECHO','NOVA'];
 const capacity=16;
@@ -820,26 +594,35 @@ function effects(orb){
     circle(xx,yy,clamp(size*.022,.8,4),particle.color);
   }
   if(!player.hp)return;
-  const [xx,yy]=orb,size=Math.min(width,height)*.038;
+  const [xx,yy]=orb,size=Math.min(width,height)*.043;
   const heat=player.cooldown/.143;
   const pulse=reload?1-reload/1.22:1;
   const color=reload?yellow:colors[0];
-  glow(xx,yy,size*(1.78+heat),color,.95);
-  if(pulse>0)circle(xx,yy,size*.55*pulse,'#eeffff');
-  pen.save();pen.translate(xx,yy);pen.rotate(played*2.1);
-  for(let index=0;index<3;index++){
-    pen.rotate(tau/3);pen.beginPath();pen.arc(0,0,size,.25,1.61);pen.strokeStyle=color;pen.lineWidth=2.5;pen.stroke();
+  glow(xx,yy,size*(2.2+heat),color,.76);
+  pen.save();pen.translate(xx,yy);pen.rotate(played*.96);
+  const orbRadius=size*(.38+.25*pulse);
+  const lens=pen.createRadialGradient(-.18*size,-.19*size,0,0,0,orbRadius);
+  lens.addColorStop(0,'white');lens.addColorStop(.24,color);lens.addColorStop(.68,'#073653');
+  lens.addColorStop(.94,color);lens.addColorStop(1,'white');
+  circle(0,0,orbRadius,lens);
+  for(let index=0;index<5;index++){
+    pen.rotate(tau/5);pen.beginPath();
+    pen.ellipse(0,0,size*(1+.18*sin(index+played*2)),size*.42,index+played*.68,0,4.4);
+    pen.strokeStyle=index%2?color:'#eaffff';pen.lineWidth=size*.028;pen.stroke();
+    circle(size*.82,size*.44,1.4,color);
   }
   pen.restore();
 }
-function scene(){
-  camera(position(watched),watched.yaw,watched.pitch,focus?1.48:1);
+function drawPilots(){
   for(const actor of players){
     if(actor===watched || !actor.hp)continue;
     const floating=position(actor);
     floating[1]+=reduced?0:sin(played*4+actor.id)*.052;
     draw(drones[actor.team],floating,Math.PI-actor.yaw,.84);
   }
+}
+function scene(){
+  camera(position(watched),watched.yaw,watched.pitch,focus?1.48:1);
   const labels=[];
   const depth=actor=>dot(sub(position(actor),eye),ahead);
   const others=players.filter(actor=>actor!==watched && actor.hp);
@@ -850,10 +633,10 @@ function scene(){
   const down=reload ? .135*sin(reload/1.22*Math.PI) : 0;
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniform1i(loc.pass,2);
   const factor=Math.min(width/height,1)*.73;
-  const anchor=relative(shift+sway,-.245-down+cos(steps)*.008,distance-player.cooldown*.18);
+  const anchor=relative(shift+sway,-.255-down+cos(steps)*.008,distance-player.cooldown*.18);
   if(player.hp)draw(hand,anchor,0,1,[...scale(across,factor),...scale(above,factor),...scale(ahead,-factor)]);
-  const orb=project(add(anchor,add(scale(above,.175*factor),scale(ahead,.236*factor))));
-  effects(orb);
+  const orb=project(add(anchor,add(scale(above,(.18+.008*sin(played*3))*factor),scale(ahead,.236*factor))));
+  renderer.finish();effects(orb);
 }
 function hud(){
   const mid=width/2,middle=height/2,compact=width<570,small=height<510;
@@ -947,6 +730,8 @@ function showPanel(label,title,details,action,handler){
   get('dialog').hidden=false;get('accept').focus({preventScroll:true});
 }
 function enter(){
+  get('quality').hidden=true;
+  get('fullscreen').hidden=true;
   get('menu').hidden=get('dialog').hidden=get('help').hidden=true;
   get('pause').hidden=false;get('touch').hidden=!touch;
   document.activeElement?.blur();enableAudio();
@@ -959,6 +744,8 @@ function startGame(){
   enter();setRound();
 }
 function menu(){
+  get('quality').hidden=false;
+  get('fullscreen').hidden=!document.fullscreenEnabled || touch;
   mode='menu';resetInput();get('dialog').hidden=get('touch').hidden=get('pause').hidden=true;
   get('menu').hidden=get('help').hidden=false;
 }
@@ -973,6 +760,8 @@ function guide(){
     'WASD — движение · Мышь или стрелки — обзор\nЛКМ — импульс · ПКМ — приближение\nShift — рывок · Пробел — прыжок · R — заряд\nTab — статистика · Esc — пауза';
 }
 get('help').onclick=()=>{
+  get('quality').hidden=true;
+  get('fullscreen').hidden=true;
   mode='help';showPanel('Порт Солис','Как играть',guide()+'\n\nТы в синей команде. Удержи жёлтую зону без соперников 5 секунд или отключи всех красных. Возрождение — в следующем раунде.','Играть',startGame);
 };
 get('pause').onclick=pause;get('back').onclick=menu;get('start').onclick=startGame;
@@ -990,6 +779,7 @@ if(touch)get('guide').textContent='Слева — движение   ·   Спр
 document.addEventListener('pointerlockchange',()=>{
   const wasLocked=locked;
   locked=document.pointerLockElement===world;
+  if(locked && !inRound())document.exitPointerLock();
   if(wasLocked && !locked)pause();
 });
 document.addEventListener('mousemove',event=>{if(locked && inRound())turn(event.movementX,event.movementY);});
@@ -1032,6 +822,7 @@ addEventListener('keydown',event=>{
   if(event.metaKey || event.ctrlKey || event.altKey)return;
   const key=event.code;
   if(key==='KeyM' && !event.repeat)get('sound').click();
+  if(key==='KeyF' && !event.repeat && document.fullscreenEnabled)get('fullscreen').click();
   if(key==='Escape' && !event.repeat){
     if(mode==='paused')resume();else if(mode==='help')menu();else pause();
     return;
@@ -1046,6 +837,26 @@ addEventListener('keydown',event=>{
 addEventListener('keyup',event=>held.delete(event.code));
 addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+function showQuality(){
+  get('quality').textContent=reflections?'Графика: Ультра':'Графика: Баланс';
+  get('quality').setAttribute('aria-pressed',reflections);
+}
+get('quality').onclick=()=>{reflections=!reflections;showQuality();resize();};
+const fullscreen=get('fullscreen');
+fullscreen.hidden=!document.fullscreenEnabled || touch;
+fullscreen.onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  }catch{fullscreen.hidden=true;}
+};
+document.addEventListener('fullscreenchange',()=>{
+  const active=!!document.fullscreenElement;
+  fullscreen.setAttribute('aria-pressed',active);
+  fullscreen.title=active?'Выйти из полного экрана · F':'На весь экран · F';
+});
+showQuality();
+get('loading').hidden=true;get('start').disabled=false;
 let previous=0;
 function frame(now){
   let elapsed=Math.min(.16,(now-previous)*.001);previous=now;
