@@ -1,6 +1,6 @@
 # Бесплатные кредиты для ИИ-агентов, которые правят код
 
-**17 декабря 2026 года. Подтверждённых совпадений — 0.** Ниже — результаты проверки 15 сервисов, а не рекомендации к регистрации.
+**17 декабря 2026 года. Подтверждённых совпадений — 0/20.** В отчёте 29 сервисов: 15 из первой проверки и 14 из повторной. Это результаты проверки, а не рекомендации к регистрации.
 
 Для зачёта все условия должны действовать одновременно на одном аккаунте:
 
@@ -12,7 +12,31 @@
 
 Проверка по открытым тарифам и документации, без создания аккаунтов и ввода карт. Для каждого сервиса указана достаточная причина не засчитывать его. Остальные условия не считаются подтверждёнными. В частности, доступность сайта не доказывает возможность регистрации из Молдовы.
 
-## Не хватает подтверждений
+## Повторная проверка: не хватает подтверждений
+
+| Сервис | Что подтверждено | Чего не хватает для зачёта |
+| --- | --- | --- |
+| HeyBob | [Стартовый пакет](https://heybob.ai/pricing/) — 50 000 кредитов (около $100) на 14 дней. [Stripe временно резервирует $1](https://heybob.ai/help/credits-and-spending-caps/), затем снимает блокировку. В Slack можно [выбрать модель по имени](https://heybob.ai/help/choosing-a-model/) и [поручить коммит и PR](https://heybob.ai/blog/bob-with-github/). | Нет публичного подтверждения, что именно Opus 5.5 или Astra доступна для правок за пробные кредиты. Лимит не прерывает начатую задачу, а Stripe сохраняет карту. Это не доказывает ни платного перерасхода, ни его отсутствия. |
+| DeepAI Code | [В Windows можно менять модель в ходе задачи](https://deepai.org/chat/ai-code#dc-models). В списке есть обе нужные версии. | [Free даёт до 250 Theos в день](https://deepai.org/pricing). Это дневной лимит, а не гарантированный долларовый баланс. Нет подтверждения стартовых $50. |
+| Factory Guildmas | В [каталоге Factory](https://docs.factory.com/models) есть Opus 5.5. [Календарь акции](https://factory.com/guildmas) указывает 1–12 декабря, финал закрыт, отдельные задания по-прежнему отмечены как открытые. | Открытое задание не подтверждает, что 17 декабря новому участнику выдадут ваучер на $50 и разрешат потратить его без [подписки](https://factory.com/pricing). |
+| AgentRun Cloud | [Объявлено до $1 000](https://agentrun.ai/credits) от разных партнёров с бесплатной проверкой карты. | Партнёры определяют получателей и назначение бонусов по отдельности. Минимум $50 на одну из нужных моделей не обещан. В [самостоятельной установке](https://agentrun.ai/docs/model-keys) нужны собственные данные доступа к моделям. |
+| Quadcode AI | [Промостраница](https://promo.quadcode.ai/) обещает 1 000 кредитов за регистрацию. Ещё 1 000 по промокоду зависят от ручного одобрения. | Не указан долларовый эквивалент стартового пакета. В [тарифах](https://quadcode.ai/pricing) доступ к 100+ моделям без ключа указан для Premium. |
+
+## Повторная проверка: подтверждённые ограничения
+
+| Сервис | Почему не подходит проверенное предложение |
+| --- | --- |
+| Lindy | [Free даёт $50 на 7 дней](https://www.lindy.ai/pricing), но в [объявлении об Opus 5.5](https://www.lindy.ai/changelog#2026-09-25-claude-opus-5-5) прямо сказано, что выбор модели доступен на платных планах. [Настройки модели](https://docs.lindy.ai/account-billing/usage#choose-a-model) зависят от тарифа. |
+| Type.com | [Пробный период с картой](https://docs.type.com/admin/billing/#free-trial-and-trial-credits) автоматически переходит на $50 в месяц, если не отменить. Вариант без карты предполагает [собственную подписку](https://docs.type.com/concepts/templates-and-models/). |
+| Junior | [Бесплатные $100](https://junior.so/#pricing) можно тратить только на Claude Sonnet. |
+| Dash | [Дают $100 без карты](https://dashpup.ai/pricing/), но [модель выбирает сам сервис](https://dashpup.ai/help/choose-your-ai-model/). Просьба сменить её в чате ничего не меняет. |
+| Wopie | [В сравнении тарифов](https://www.wopie.ai/pricing) на Free есть $100, но для выбора модели под задачу требуется переход на платный план. |
+| Descant | [Бонус $50](https://descant.run/pricing#eligibility) требует активного GitHub Pro либо организации с Team или Enterprise. Есть ограничение по дате создания аккаунтов и запасу бонусов. Личного GitHub Free недостаточно. |
+| Chickpea | [Пробные $50 на 30 дней](https://chickpea.co/docs/pricing) доступны только рабочим пространствам на платном плане Slack. Даже для них доступ открывают поэтапно. |
+| Okou (VM0) | В [каталоге](https://www.okou.ai/en/models) есть Opus 5.5. На [Free](https://www.okou.ai/en/pricing) дают 1 000 кредитов на 30 дней. По опубликованной цене пополнения это $1, а не $50. |
+| Obvious | [Акция Product Hunt завершена](https://www.obvious.ai/product-hunt). На [странице тарифов и моделей](https://www.obvious.ai/pricing) есть Opus 5.5 и семидневная проба, но нет гарантии $50 на эту модель. |
+
+## Первая проверка: не хватает подтверждений
 
 | Сервис | Что подтверждено | Что осталось проверить |
 | --- | --- | --- |
@@ -24,7 +48,7 @@
 
 **Databricks: привязка карты — не просто проверка.** При [прямой регистрации](https://login.databricks.com/signup) через Work → Start a trial без платёжного метода и без подключения своего облака доступ останавливается, когда бонус закончится или истечёт его срок. [Добавление карты или регистрация через AWS Marketplace](https://docs.databricks.com/aws/en/getting-started/free-trial) включает последующую оплату по факту. Проверить начисленную сумму можно в Manage Trial. Это общий баланс, а не доказательство доступа к конкретной модели.
 
-## Обнаружено конкретное ограничение
+## Первая проверка: подтверждённые ограничения
 
 | Сервис | Почему не подходит проверенное предложение |
 | --- | --- |
@@ -41,4 +65,4 @@
 
 ## Что уточнить у Stilla
 
-> Can an individual in Moldova sign up without an invitation and use a personal GitHub repository, or is a GitHub organization required? Can I manually select Claude Opus 5.5 for the coding agent that edits files and opens PRs, not just for chat? Is at least US$50 guaranteed for that model without a subscription, card, deposit or API key? When the free balance runs out, do running tasks stop without any debt, automatic top-up or paid conversion?
+> Can an individual in Moldova sign up without an invitation and use a personal GitHub repository, or is a GitHub organization required? Can I manually select Claude Opus 5.5 for the coding agent that edits files and opens PRs, not just for chat? Is at least US$50 guaranteed for that model without a subscription, deposit or API key? If a card is required, is it only for a $0 check or a fully released hold? When the free balance runs out, do running tasks stop without any debt, automatic top-up or paid conversion?
